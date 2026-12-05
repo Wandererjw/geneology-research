@@ -1,0 +1,4 @@
+interface:
+  display_name: "Генеалогическое исследование"
+  short_description: "Семейная история локально и в «Так помнят»"
+  default_prompt: "Используй $geneology-research и предложи ближайший шаг для исследования моей семьи."

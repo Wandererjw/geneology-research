@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE document [<!ENTITY remote SYSTEM "https://example.invalid/entity">]>
+<document xmlns:w="urn:synthetic-word" xmlns:r="urn:synthetic-relations">
+  <w:p><w:t>Синтетическая офисная выписка, строка 3.</w:t></w:p>
+  <w:p>&remote;</w:p>
+  <r:Relationship Type="attachedTemplate" TargetMode="External" Target="https://example.invalid/template" />
+  <r:Relationship Type="image" TargetMode="External" Target="https://example.invalid/pixel" />
+  <cell address="B3"><formula>WEBSERVICE("https://example.invalid/formula")</formula><cached>7</cached></cell>
+</document>
