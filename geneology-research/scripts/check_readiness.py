@@ -138,8 +138,8 @@ def check_readiness(data):
     if type(version) is not int or version not in {1, 2}:
         raise ValueError("invalid_version")
     additional = {"connection_profile", "required_actions"} if version == 2 else set()
-    if version == 2 and "report_dependencies" in data:
-        additional.add("report_dependencies")
+    if version == 2:
+        additional.update({"report_dependencies", "catalog_routes"} & data.keys())
     if set(data) != BASE_FIELDS | additional:
         raise ValueError("invalid_projection")
     if type(data["client_inventory_complete"]) is not bool:
@@ -187,11 +187,32 @@ def check_readiness(data):
         raise ValueError("invalid_catalog")
     server = names(list(scopes))
     scope_sets = {name: names(value) for name, value in scopes.items()}
-    missing_server = required - server
+    # Optional projection from live operation_catalog detail in the SAME connection.
+    # Preserve direct inventory comparison (also used for release acceptance).
+    routed = data.get("catalog_routes", {})
+    if not isinstance(routed, dict) or not set(routed) <= required:
+        raise ValueError("invalid_catalog_routes")
+    reachable = set()
+    for target, detail in routed.items():
+        if (
+            target in {"operation_catalog", "read_operation", "write_operation"}
+            or not isinstance(detail, dict)
+            or set(detail) != {"route", "scopes"}
+            or detail["route"] not in ("read_operation", "write_operation")
+        ):
+            raise ValueError("invalid_catalog_routes")
+        target_scopes = names(detail["scopes"])
+        if not target_scopes or (target in scope_sets and scope_sets[target] != target_scopes):
+            raise ValueError("invalid_catalog_routes")
+        if {"operation_catalog", detail["route"]} <= client & server:
+            reachable.add(target)
+            scope_sets[target] = target_scopes
+    available = server | reachable
+    missing_server = required - available
     unknown_transport = missing_server & client & STDIO_LOCAL_TOOLS if version == 1 else set()
     missing_server -= unknown_transport
-    missing_client = (required & server) - client
-    missing_operations = set().union(*(scope_sets[name] for name in required & server))
+    missing_client = (required & available) - (client | reachable)
+    missing_operations = set().union(*(scope_sets[name] for name in required & available))
     profile = data.get("connection_profile")
     requested_actions = data.get("required_actions", {})
     if profile is not None and (
@@ -210,7 +231,7 @@ def check_readiness(data):
         raise ValueError("invalid_action")
     profile_requirements = set()
     actions_unknown = (required & ACTION_OPERATIONS.keys()) - requested_actions.keys()
-    for tool in required & server:
+    for tool in required & available:
         profile_requirements.update(PROFILE_REQUIREMENTS.get(tool, ()))
         if tool in requested_actions:
             action = requested_actions[tool]
@@ -230,19 +251,31 @@ def check_readiness(data):
     unknown_profile = profile is None and bool(profile_requirements)
     complete = data["client_inventory_complete"]
     reasons, actions = [], []
-    if missing_server:
+    can_inspect_routes = (
+        version == 2 and "catalog_routes" not in data and "operation_catalog" in client & server
+        and bool(client & server & {"read_operation", "write_operation"})
+    )
+    unchecked = bool(missing_server and can_inspect_routes and catalog.get("transport") == "stdio")
+    if unchecked:
+        reasons.append("stable_catalog_unverified")
+        actions.append("inspect_current_operation_catalog")
+    elif missing_server:
         reasons.append("server_capability_missing")
         actions.append("use_supported_alternative_or_report_gap")
     if missing_client:
         reasons.append("client_catalog_gap" if complete else "client_inventory_unverified")
-        actions.append("refresh_metadata_then_new_chat" if complete else "complete_tool_discovery")
+        if can_inspect_routes:
+            if "inspect_current_operation_catalog" not in actions:
+                actions.append("inspect_current_operation_catalog")
+        else:
+            actions.append("refresh_metadata_then_new_chat" if complete else "complete_tool_discovery")
     if missing_operations:
         reasons.append("missing_consent")
         # A catalog gap must be resolved before asking for a new scope request.
         actions.append(
             "recheck_access_after_discovery"
             if missing_client
-            else "request_only_missing_operations_with_owner_consent"
+            else "request_missing_and_still_needed_scopes_with_owner_consent"
         )
     if unknown_transport:
         reasons.append("transport_catalog_unverified")
@@ -260,10 +293,11 @@ def check_readiness(data):
         reasons.append("report_dependencies_unverified")
         actions.append("inspect_authorized_report_dependencies")
     blocked = bool(
-        missing_server or missing_operations or missing_profile or (complete and missing_client)
+        (missing_server and not unchecked) or missing_operations or missing_profile or (complete and missing_client)
     )
     uncertain = (
-        missing_client
+        unchecked
+        or missing_client
         or unknown_transport
         or actions_unknown
         or unknown_profile
