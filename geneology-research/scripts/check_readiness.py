@@ -57,9 +57,28 @@ SOURCE_CONTEXT_TOOLS = {
     "source_context_candidates",
     "source_context_link_record",
 }
-CREATION_ACTION_TOOLS = {"source_record", "question_record", "attempt_record"}
+# A plan check and a follow-up question write to the same journal as the
+# standalone operations. The wrapper's own descriptor alone is insufficient.
+RESEARCH_WRITERS = {
+    "research_investigation_record": (),
+    "research_question_participation_record": (),
+    "research_hypothesis_record": (),
+    "research_action_record": (),
+    "research_action_attempt_record": ("attempt_record",),
+    "research_evidence_assessment_record": (),
+    "research_followup_question_record": ("question_record",),
+}
+CREATION_ACTION_TOOLS = {
+    "source_record", "question_record", "attempt_record", *RESEARCH_WRITERS
+}
 ACTION_OPERATIONS = {
-    **{name: {"existing": (), "create": ()} for name in CREATION_ACTION_TOOLS},
+    **{
+        name: dict.fromkeys(
+            ("create",) if name == "research_followup_question_record" else ("existing", "create"),
+            RESEARCH_WRITERS.get(name, ()),
+        )
+        for name in CREATION_ACTION_TOOLS
+    },
     **{name: {"visible": (), "workspace_targets": ()} for name in SOURCE_CONTEXT_TOOLS},
     "list_documents": {
         "title": (),

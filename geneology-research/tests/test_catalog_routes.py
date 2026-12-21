@@ -61,3 +61,70 @@ class CatalogReadinessTests(unittest.TestCase):
             ],
             "blocked",
         )
+
+    def test_research_workflow_checks_the_journal_and_creation_profile(self):
+        context = "research_reasoning_context"
+        attempt = "research_action_attempt_record"
+        followup = "research_followup_question_record"
+        existing = ["research_action_record", "research_question_participation_record"]
+        create = [
+            "research_investigation_record",
+            "research_hypothesis_record",
+            "research_evidence_assessment_record",
+            attempt,
+            followup,
+        ]
+        routes = ["operation_catalog", "read_operation", "write_operation"]
+        writers = existing + create
+        catalog = {
+            name: {"route": "write_operation", "scopes": [name, context]}
+            for name in writers
+        }
+        catalog[context] = {"route": "read_operation", "scopes": [context]}
+        profile = {
+            "workspace_documents": False,
+            "workspace_research": False,
+            "allow_created_objects": True,
+        }
+        case = {
+            "schema_version": 2,
+            "client_tools": routes,
+            "client_inventory_complete": True,
+            "server_catalog": {
+                "transport": "stdio",
+                "sha256": "b" * 64,
+                "tool_scopes": {name: [] for name in routes},
+            },
+            "catalog_routes": catalog,
+            "required_tools": list(catalog),
+            "effective_operations": list(catalog),
+            "required_actions": {
+                **dict.fromkeys(existing, "existing"),
+                **dict.fromkeys(create, "create"),
+            },
+            "connection_profile": profile,
+        }
+        result = check(case)
+        self.assertEqual(result["state"], "blocked")
+        self.assertEqual(result["missing_operations"], ["attempt_record", "question_record"])
+        case["effective_operations"] += ["attempt_record", "question_record"]
+        self.assertEqual(check(case)["state"], "ready")
+        profile["allow_created_objects"] = False
+        self.assertEqual(
+            check(case)["missing_profile_requirements"], ["allow_created_objects"]
+        )
+        # Changing the progress and the current conclusion requires no creation.
+        case.update(
+            required_tools=existing,
+            catalog_routes={name: catalog[name] for name in existing},
+            effective_operations=[context, *existing],
+            required_actions=dict.fromkeys(existing, "existing"),
+        )
+        self.assertEqual(check(case)["state"], "ready")
+        case["required_actions"] = {}
+        self.assertIn("required_action_unverified", check(case)["reasons"])
+        case["required_actions"] = {followup: "existing"}
+        case["required_tools"] = [followup]
+        case["catalog_routes"] = {followup: catalog[followup]}
+        with self.assertRaisesRegex(ValueError, "invalid_action"):
+            check(case)
