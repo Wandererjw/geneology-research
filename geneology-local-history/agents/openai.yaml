@@ -1,0 +1,4 @@
+interface:
+  display_name: "Краевед"
+  short_description: "Исследовать место, учреждение и его жителей"
+  default_prompt: "Используй $geneology-local-history и выясни, как менялись названия и границы села по доступным источникам."

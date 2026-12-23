@@ -1,0 +1,4 @@
+interface:
+  display_name: "Семейный архив"
+  short_description: "Найти, прочитать и связать материалы архива"
+  default_prompt: "Используй $geneology-archive и перечисли людей на втором листе документа с указанием их ролей."
