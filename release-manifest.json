@@ -10,8 +10,12 @@
   "third_party_notices": "THIRD_PARTY_NOTICES.md",
   "files": {
     "LICENSE": "6cdd0a8b54660946f5125b53130393a2b912aa6a5eab740887f03ce2ca2c3d6e",
-    "README.md": "7f18366aa051607e5e8cf860bf3d015dc91728f25074dbf8b02ab3a481cf3fb2",
+    "README.md": "5b5f366c4d66e4464f6a4253e98d10ea32999c3d4c327ba335fdf0300260dab3",
     "THIRD_PARTY_NOTICES.md": "81e93320e2e6fb314c6cc5594c0628af4f2ee2f673e5df10c7d5c5c676ece4f5",
+    "docs/six-skills-mcp.md": "b81e0046235a7ab96073e73f3c4ae0947dd42ecbe34f1f960cbc23147b4157ac",
+    "docs/six-skills-methods.md": "d0d2297487e6f36d3f9bf49d8b3a01b0d37dd6ed4a0dba5b9787c0f6742782f3",
+    "docs/six-skills-plan.md": "8c20eeda8995a370b15c90fcbb4f82413f34236562ebc5cb0cc43f97ad785724",
+    "docs/six-skills.md": "641647cc079daeecd981e0d642340d5018c9d4d14d9ebe35d198cd2f694e9cee",
     "geneology-research/LICENSE": "6cdd0a8b54660946f5125b53130393a2b912aa6a5eab740887f03ce2ca2c3d6e",
     "geneology-research/SKILL.md": "d27ef52f9ecda4a7a154b66c596636ffc9e98ea0fceb18e119abce2a20396a46",
     "geneology-research/THIRD_PARTY_NOTICES.md": "81e93320e2e6fb314c6cc5594c0628af4f2ee2f673e5df10c7d5c5c676ece4f5",
