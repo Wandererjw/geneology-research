@@ -63,7 +63,7 @@ backups="${CODEX_HOME:-$HOME/.codex}/geneology-backups"
 python3 -B prepare_release.py --check
 shasum -a 256 -c SHA256SUMS
 python3 -B geneology-research/scripts/installed_package.py install-suite --source . --skills-dir "$skills_dir" --backup-dir "$backups"
-python3 -I -B "$skills_dir/geneology/scripts/check_suite.py" --loaded-version 0.29.0
+python3 -I -B "$skills_dir/geneology/scripts/check_suite.py" --loaded-version 0.29.1
 ```
 
 В Linux можно использовать `sha256sum`. Ожидается `SUITE_READY`. Откройте
