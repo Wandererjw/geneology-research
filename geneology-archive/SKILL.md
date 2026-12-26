@@ -1,14 +1,14 @@
 ---
 name: geneology-archive
 metadata:
-  version: "0.29.6"
+  version: "0.29.7"
 description: "Поиск по известным данным «Так помнят», разбор папок, фотографий и документов, расшифровка, импорт и систематизация семейного архива."
 ---
 
 # Семейный архив
 
 Если комплект ещё не проверен для текущей загрузки, из каталога этого скилла выполни
-`python3 -I -B scripts/check_suite.py --loaded-version 0.29.6`.
+`python3 -I -B scripts/check_suite.py --loaded-version 0.29.7`.
 Только после `SUITE_READY` прочитай [общие правила](../geneology-research/references/shared-workflow.md)
 и нужные инструкции из этого комплекта. При смене установки проверь снова.
 При отказе или недоступности проверки не открывай соседние инструкции и не
@@ -39,6 +39,10 @@ description: "Поиск по известным данным «Так помн�
   В порученном переносе проверь транспорт до обработки, используй [опись и продолжение](../geneology-research/references/local-folder-intake.md).
   Для большого корпуса закрепи [выборку](../geneology-research/references/research-checkpoints.md).
   Для GEDCOM используй только [предпросмотр и отдельное подтверждение](../geneology-research/references/gedcom-chat-import.md).
+
+Для связывания аудио с уже готовыми текстами используй
+[маршрут метаданных, плана и readback](../geneology-research/references/audio-transcript-files.md).
+Способ выбора текста определяется поручением владельца.
 
 ## При поручении обработать и сохранить
 
