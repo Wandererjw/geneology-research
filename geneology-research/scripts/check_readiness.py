@@ -109,6 +109,7 @@ ACTION_OPERATIONS = {
         "speaker_bind": ("person_context",),
         "import_candidate_file": ("file_registry_download",),
         "import_candidate_revision": (),
+        "undo_import": (),
     },
 }
 STDIO_LOCAL_TOOLS = {"document_original", "begin_document_intake", "upload_verified_document"}
