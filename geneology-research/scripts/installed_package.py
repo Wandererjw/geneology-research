@@ -9,9 +9,13 @@ import os
 import re
 import shutil
 import stat
+import sys
 import tempfile
 from contextlib import contextmanager
 from pathlib import Path
+
+if __name__ == "__main__":
+    sys.modules["installed_package"] = sys.modules[__name__]
 
 from verify_supplement import verify
 
@@ -82,6 +86,14 @@ def main_state(root, loaded_version):
 
 def check(root, loaded_version, supplement):
     state = main_state(root, loaded_version)
+    if (root / "scripts/check_suite.py").is_file():
+        from check_suite import check as check_suite
+
+        if (
+            not check_suite(root.parent, loaded_version)
+            and state["state"] != "new_chat_required"
+        ):
+            state["state"] = "outdated_installation"
     # This is the single compatibility check. No supplement instructions are loaded.
     try:
         manifest = json.loads(
@@ -136,6 +148,24 @@ def install(source, supplement, destination, backups, replace_with_backup=False)
 
 def install_locked(source, supplement, destination, backups, replace_with_backup):
     """Observe, stage, publish and roll back only while holding destination_lock."""
+    from bundle_install import PENDING, SKILLS
+
+    try:
+        receipt = json.loads((destination / RECEIPT).read_text())
+    except (OSError, ValueError):
+        receipt = {}
+    suite_receipt = isinstance(receipt, dict) and any(
+        name in receipt for name in SKILLS if name != NAMES[0]
+    )
+    if (
+        suite_receipt
+        or (source / "scripts/check_suite.py").exists()
+        or (destination / PENDING).exists()
+        or any((destination / name).exists() for name in SKILLS if name != NAMES[0])
+    ):
+        raise PackageError(
+            "A six-skill suite requires install-suite; partial update refused"
+        )
     expected = {NAMES[0]: inventory(source), NAMES[1]: inventory(supplement)}
     if not expected[NAMES[0]] or not expected[NAMES[1]]:
         raise PackageError("Empty source package")
@@ -226,10 +256,39 @@ def main():
     update.add_argument("--skills-dir", type=Path, required=True)
     update.add_argument("--backup-dir", type=Path, required=True)
     update.add_argument("--replace-with-backup", action="store_true")
+    suite = commands.add_parser("install-suite")
+    suite.add_argument("--source", type=Path, required=True)
+    suite.add_argument("--skills-dir", type=Path, required=True)
+    suite.add_argument("--backup-dir", type=Path, required=True)
+    suite.add_argument("--supplement-source", type=Path)
+    suite.add_argument("--replace-with-backup", action="store_true")
+    recover = commands.add_parser("recover-suite")
+    recover.add_argument("--skills-dir", type=Path, required=True)
+    rollback = commands.add_parser("rollback-suite")
+    rollback.add_argument("--skills-dir", type=Path, required=True)
+    rollback.add_argument("--backup-dir", type=Path, required=True)
     args = parser.parse_args()
     try:
         if args.command == "check":
             result = check(args.skill_dir, args.loaded_version, args.supplement_dir)
+        elif args.command == "install-suite":
+            from bundle_install import install_suite
+
+            result = install_suite(
+                args.source,
+                args.skills_dir,
+                args.backup_dir,
+                args.supplement_source,
+                args.replace_with_backup,
+            )
+        elif args.command == "recover-suite":
+            from bundle_install import recover_suite
+
+            result = recover_suite(args.skills_dir)
+        elif args.command == "rollback-suite":
+            from bundle_install import rollback_suite
+
+            result = rollback_suite(args.skills_dir, args.backup_dir)
         else:
             result = install(
                 args.source,
@@ -246,7 +305,7 @@ def main():
             "Package check/update failed; inspect paths, pair pin and local modifications.\n",
         )
     print(json.dumps(result, ensure_ascii=False, indent=2))
-    return 0 if args.command == "install" or result["main"]["state"] == "ready" else 1
+    return 0 if args.command != "check" or result["main"]["state"] == "ready" else 1
 
 
 if __name__ == "__main__":

@@ -98,7 +98,14 @@
 `question_create`, `attempt_create` или `question_and_attempt_create`. Для
 `place_material_link_record` укажи `memory` или `existing` для остальных видов.
 Для `source_record`, `question_record` и `attempt_record` различай `create`
-и `existing`. Для `list_documents` укажи выбранный `search_in` с префиксом `linked_`,
+и `existing`. Так же укажи `create` либо `existing` для записи исследования,
+подключения вопроса, гипотезы, шага, проверки по шагу и оценки. При изменении
+стадии и текущего вывода это `existing`. Создание требует
+`allow_created_objects`. Проверка по шагу дополнительно требует `attempt_record`,
+новый вопрос из находки (`research_followup_question_record`, только `create`)
+требует `question_record`. Это проверка метаданных. До записи сверяй схему
+полей и доступ к объектам по свежему контексту.
+Для `list_documents` укажи выбранный `search_in` с префиксом `linked_`,
 если фильтруешь по `person_id` или `place_id`.
 Для `research_report_record` укажи `composition`, если части есть в запросе или в любой версии отчёта, в том числе при
 очистке ссылок в новой версии. Используй `standalone` для отчёта без частей во всей истории.
@@ -208,6 +215,13 @@ status в исходном чате. При нехватке прав клиен
 `document_text_context`. Добавляй права для других зависимостей только по
 фактическому сценарию; создание нового вопроса — отдельная операция, не причина
 запрашивать все writers. Объектный допуск и профиль проверяются отдельно.
+
+Для создания гипотез и оценок дополнительно проверь
+`research_hypothesis_record` и `research_evidence_assessment_record`.
+Для стадии проверки и текущего вывода проверь вложенные схемы
+`research_action_record` и `research_question_participation_record`.
+Наличие имени операции не доказывает поддержку новых полей. Если устарела
+схема, проверь актуальный каталог и версию подключения до изменения согласия.
 
 Штатный путь запроса — OAuth-клиент, использующий scopes descriptor и
 `insufficient_scope` challenge сервера. Если первый вызов уже отказал, используй

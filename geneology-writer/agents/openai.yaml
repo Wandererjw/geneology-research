@@ -1,0 +1,6 @@
+interface:
+  display_name: "Так помнят · Писатель"
+  short_description: "Семейные рассказы и книги с опорой на источники"
+  default_prompt: "Подготовь через $geneology-writer семейный рассказ по доступным источникам."
+policy:
+  allow_implicit_invocation: true
