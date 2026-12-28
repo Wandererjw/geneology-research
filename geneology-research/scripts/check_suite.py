@@ -27,9 +27,9 @@ def _raise_error(error):
     raise error
 
 
-def _matches(folder, files, version):
+def _verified_version(folder, files):
     if not isinstance(files, dict) or folder.is_symlink() or not folder.is_dir():
-        return False
+        return None
     required = {
         "SKILL.md",
         "agents/openai.yaml",
@@ -38,36 +38,48 @@ def _matches(folder, files, version):
         "THIRD_PARTY_NOTICES.md",
     }
     if not required.issubset(files):
-        return False
+        return None
     seen = set()
+    entry = None
     for root, directories, names in os.walk(folder, onerror=_raise_error):
         for name in directories + names:
             if (Path(root) / name).is_symlink() or name == ".git":
-                return False
+                return None
         for name in names:
             path = Path(root) / name
             relative = path.relative_to(folder)
             if not path.is_file():
-                return False
+                return None
             if "__pycache__" in relative.parts[:-1] and name.endswith(".pyc"):
                 continue
             key = relative.as_posix()
-            if files.get(key) != hashlib.sha256(path.read_bytes()).hexdigest():
-                return False
+            data = path.read_bytes()
+            if files.get(key) != hashlib.sha256(data).hexdigest():
+                return None
+            if key == "SKILL.md":
+                entry = data
             seen.add(key)
-    if seen != set(files):
-        return False
-    header = (folder / "SKILL.md").read_text(encoding="utf-8").split("---\n", 2)
-    return (
-        len(header) == 3
-        and not header[0]
-        and re.findall(r"^name: (.+)$", header[1], re.MULTILINE) == [folder.name]
-        and re.findall(r'^  version: "([0-9]+\.[0-9]+\.[0-9]+)"$', header[1], re.MULTILINE)
-        == [version]
+    if entry is None or seen != set(files):
+        return None
+    header = entry.decode("utf-8").split("---\n", 2)
+    if (
+        len(header) != 3
+        or header[0]
+        or re.findall(r"^name: (.+)$", header[1], re.MULTILINE) != [folder.name]
+    ):
+        return None
+    versions = re.findall(
+        r'^  version: "([0-9]+\.[0-9]+\.[0-9]+)"$', header[1], re.MULTILINE
     )
+    return versions[0] if len(versions) == 1 else None
 
 
-def check(skills_dir: Path, loaded_version: str) -> bool:
+def _matches(folder, files, version):
+    return isinstance(version, str) and _verified_version(folder, files) == version
+
+
+def suite_status(skills_dir: Path, loaded_version: str) -> str:
+    """Only a complete, unchanged release can request an in-chat reload."""
     receipt = skills_dir / RECEIPT
     pending = skills_dir / PENDING
     try:
@@ -77,21 +89,29 @@ def check(skills_dir: Path, loaded_version: str) -> bool:
             or receipt.is_symlink()
             or not receipt.is_file()
         ):
-            return False
+            return "SUITE_NOT_VERIFIED"
         before = receipt.read_bytes()
         files = json.loads(before)
-        return (
-            isinstance(files, dict)
-            and all(
-                _matches(skills_dir / name, files.get(name), loaded_version)
-                for name in SKILLS
-            )
-            and not os.path.lexists(pending)
-            and not receipt.is_symlink()
-            and receipt.read_bytes() == before
-        )
+        if not isinstance(files, dict):
+            return "SUITE_NOT_VERIFIED"
+        versions = {
+            _verified_version(skills_dir / name, files.get(name)) for name in SKILLS
+        }
+        if (
+            None in versions
+            or len(versions) != 1
+            or os.path.lexists(pending)
+            or receipt.is_symlink()
+            or receipt.read_bytes() != before
+        ):
+            return "SUITE_NOT_VERIFIED"
+        return "SUITE_READY" if loaded_version in versions else "SUITE_RELOAD_REQUIRED"
     except (OSError, ValueError, TypeError):
-        return False
+        return "SUITE_NOT_VERIFIED"
+
+
+def check(skills_dir: Path, loaded_version: str) -> bool:
+    return suite_status(skills_dir, loaded_version) == "SUITE_READY"
 
 
 if __name__ == "__main__":
@@ -99,6 +119,10 @@ if __name__ == "__main__":
     parser.add_argument("--loaded-version", required=True)
     args = parser.parse_args()
     skill = Path(__file__).absolute().parents[1]
-    ready = skill.name in SKILLS and check(skill.parent, args.loaded_version)
-    print("SUITE_READY" if ready else "SUITE_NOT_VERIFIED")
-    raise SystemExit(0 if ready else 1)
+    status = (
+        suite_status(skill.parent, args.loaded_version)
+        if skill.name in SKILLS
+        else "SUITE_NOT_VERIFIED"
+    )
+    print(status)
+    raise SystemExit(0 if status == "SUITE_READY" else 1)
