@@ -268,7 +268,8 @@ def publish(
     return {
         "installed": [name for name in names if expected[name] is not None],
         "backup": str(backup),
-        "new_chat_required": True,
+        "new_chat_required": False,
+        "reload_instructions_required": True,
     }
 
 
@@ -350,7 +351,12 @@ def recover_suite(destination):
         else:
             atomic_json(destination / RECEIPT, journal["receipt_before"])
         (destination / PENDING).unlink()
-        return {"recovered": True, "backup": str(backup), "new_chat_required": True}
+        return {
+            "recovered": True,
+            "backup": str(backup),
+            "new_chat_required": False,
+            "reload_instructions_required": True,
+        }
 
 
 def rollback_suite(destination, backup):

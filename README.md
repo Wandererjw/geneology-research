@@ -1,6 +1,6 @@
 # Так помнят · семейная история
 
-Установите комплект один раз. В новом чате вызовите **`$geneology`** и
+Установите комплект один раз. Вызовите **`$geneology`** и
 опишите, какой результат хотите получить. Например,
 
 > $geneology Разбери три письма, проверь, мог ли их автор учиться в этой школе, и напиши страницу для семьи. Только по приложенным материалам, без записи.
@@ -63,11 +63,13 @@ backups="${CODEX_HOME:-$HOME/.codex}/geneology-backups"
 python3 -B prepare_release.py --check
 shasum -a 256 -c SHA256SUMS
 python3 -B geneology-research/scripts/installed_package.py install-suite --source . --skills-dir "$skills_dir" --backup-dir "$backups"
-python3 -I -B "$skills_dir/geneology/scripts/check_suite.py" --loaded-version 0.29.7
+python3 -I -B "$skills_dir/geneology/scripts/check_suite.py" --loaded-version 0.29.9
 ```
 
-В Linux можно использовать `sha256sum`. Ожидается `SUITE_READY`. Откройте
-новый чат и вызовите `$geneology`. Для обновления используйте тот же
+В Linux можно использовать `sha256sum`. Ожидается `SUITE_READY`.
+После обновления продолжайте в текущем чате. При следующем обращении скилл
+[перечитает инструкции и проверит версию](geneology-research/references/installed-package.md#продолжение-в-текущем-чате).
+Для обновления используйте тот же
 установщик из нового проверенного выпуска. Одиночное копирование каталогов
 не создаёт подтверждения установки. Обнаружив прежнюю ручную установку
 или местные правки, сначала сверьте их. Порядок замены с резервной копией,
