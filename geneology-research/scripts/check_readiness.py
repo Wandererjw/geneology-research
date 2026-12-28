@@ -64,6 +64,7 @@ RESEARCH_WRITERS = {
     "research_question_participation_record": (),
     "research_hypothesis_record": (),
     "research_action_record": (),
+    "research_archive_answer_record": (),
     "research_action_attempt_record": ("attempt_record",),
     "research_evidence_assessment_record": (),
     "research_followup_question_record": ("question_record",),
@@ -74,7 +75,7 @@ CREATION_ACTION_TOOLS = {
 ACTION_OPERATIONS = {
     **{
         name: dict.fromkeys(
-            ("create",) if name == "research_followup_question_record" else ("existing", "create"),
+            ("create",) if name in {"research_followup_question_record", "research_archive_answer_record"} else ("existing", "create"),
             RESEARCH_WRITERS.get(name, ()),
         )
         for name in CREATION_ACTION_TOOLS
@@ -108,6 +109,7 @@ ACTION_OPERATIONS = {
         "speaker_bind": ("person_context",),
         "import_candidate_file": ("file_registry_download",),
         "import_candidate_revision": (),
+        "undo_import": (),
     },
 }
 STDIO_LOCAL_TOOLS = {"document_original", "begin_document_intake", "upload_verified_document"}

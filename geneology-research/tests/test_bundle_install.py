@@ -2,6 +2,8 @@
 
 import hashlib
 import json
+import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -9,19 +11,30 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import bundle_install as bundle
+from check_suite import check as check_suite
+from check_suite import suite_status
 from installed_package import PackageError
+from installed_package import check as inspect_package
 
 
 def source_at(root, version="0.29.0"):
     files = {}
     for name in bundle.SKILLS:
-        for relative, content in {
+        payload = {
             "SKILL.md": f'---\nname: {name}\nmetadata:\n  version: "{version}"\n---\n',
             "LICENSE": "Synthetic license\n",
             "agents/openai.yaml": "interface: {}\n",
             "THIRD_PARTY_NOTICES.md": "Synthetic notice\n",
-            "scripts/check_suite.py": "# synthetic checker\n",
-        }.items():
+            "scripts/check_suite.py": Path(bundle.__file__)
+            .with_name("check_suite.py")
+            .read_text(),
+        }
+        if name == "geneology-research":
+            for route in ("research-workspace", "atlas-contributions"):
+                relative = f"references/{route}.md"
+                payload["SKILL.md"] += f"[{route}]({relative})\n"
+                payload[relative] = "Synthetic reference\n"
+        for relative, content in payload.items():
             target = root / name / relative
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(content)
@@ -88,7 +101,9 @@ def test_each_interrupted_replacement_recovers_single_legacy(
         bundle.install_suite(
             source, destination, tmp_path / "backups", replace_with_backup=True
         )
-    bundle.recover_suite(destination)
+    recovered = bundle.recover_suite(destination)
+    assert recovered["new_chat_required"] is False
+    assert recovered["reload_instructions_required"] is True
     assert bundle.inventory(legacy) == before
     assert all(
         not (destination / name).exists()
@@ -106,7 +121,13 @@ def test_update_and_complete_rollback(tmp_path):
     result = bundle.install_suite(
         source_at(tmp_path / "new", "0.30.0"), destination, backups
     )
-    bundle.rollback_suite(destination, Path(result["backup"]))
+    assert result["new_chat_required"] is False
+    assert result["reload_instructions_required"] is True
+    restored = bundle.rollback_suite(destination, Path(result["backup"]))
+    assert restored["new_chat_required"] is False
+    assert restored["reload_instructions_required"] is True
+    assert suite_status(destination, "0.30.0") == "SUITE_RELOAD_REQUIRED"
+    assert check_suite(destination, "0.29.0")
     assert (destination / bundle.RECEIPT).read_bytes() == previous
     assert all(
         "0.29.0" in (destination / name / "SKILL.md").read_text()
@@ -172,7 +193,6 @@ def test_recovery_preserves_unexpected_edit(tmp_path, monkeypatch):
 
 def test_cli_failure_and_legacy_guard(tmp_path):
     import os
-    import subprocess
 
     source = source_at(tmp_path / "source")
     installer = Path(__file__).resolve().parents[1] / "scripts/installed_package.py"
@@ -226,3 +246,84 @@ def test_recovery_preserves_changed_receipt(tmp_path, monkeypatch):
     with pytest.raises(PackageError, match="receipt was edited"):
         bundle.recover_suite(destination)
     assert (destination / bundle.RECEIPT).read_text() == '{"synthetic": {}}'
+
+
+def test_existing_chat_reloads_each_entry_only_after_version_change(tmp_path):
+    destination = tmp_path / "skills"
+    backups = tmp_path / "backups"
+    main = destination / "geneology-research"
+    bundle.install_suite(source_at(tmp_path / "old"), destination, backups)
+    assert check_suite(destination, "0.29.0")
+    bundle.install_suite(source_at(tmp_path / "new", "0.30.0"), destination, backups)
+    assert not check_suite(destination, "0.29.0")
+    stale = inspect_package(main, "0.29.0", None)
+    assert stale["main"]["state"] == "reload_instructions_required"
+    assert not stale["supplement_instructions_allowed"]
+    assert stale["mcp_readiness"] == "not_checked"
+
+    for name in bundle.SKILLS:
+        entry = destination / name
+        command = [
+            sys.executable,
+            "-I",
+            "-B",
+            "scripts/check_suite.py",
+            "--loaded-version",
+        ]
+        old = subprocess.run(
+            command + ["0.29.0"], cwd=entry, text=True, capture_output=True, check=False
+        )
+        assert (old.returncode, old.stdout.strip()) == (1, "SUITE_RELOAD_REQUIRED")
+        text = (entry / "SKILL.md").read_text()
+        version = re.search(r'^  version: "(.+)"$', text, re.MULTILINE).group(1)
+        fresh = subprocess.run(
+            command + [version], cwd=entry, text=True, capture_output=True, check=True
+        )
+        assert fresh.stdout.strip() == "SUITE_READY"
+    assert inspect_package(main, "0.30.0", None)["main"]["state"] == "ready"
+
+
+@pytest.mark.parametrize(
+    "mode", ["pending", "mixed", "edited", "checker_missing", "no_receipt"]
+)
+def test_broken_installation_must_not_offer_reload(tmp_path, mode):
+    destination = tmp_path / "skills"
+    bundle.install_suite(source_at(tmp_path / "src"), destination, tmp_path / "backups")
+    entry = destination / "geneology-writer" / "SKILL.md"
+    main = destination / "geneology-research"
+    receipt = destination / bundle.RECEIPT
+    if mode == "pending":
+        (destination / bundle.PENDING).write_text("{}")
+    elif mode == "no_receipt":
+        receipt.unlink()
+    elif mode == "checker_missing":
+        (main / "scripts/check_suite.py").unlink()
+    elif mode == "edited":
+        entry.write_text(entry.read_text() + "edit")
+    else:
+        # Even an individually matching hash cannot legitimize mixed versions.
+        entry.write_text(entry.read_text().replace("0.29.0", "0.30.0"))
+        files = json.loads(receipt.read_text())
+        files["geneology-writer"]["SKILL.md"] = hashlib.sha256(
+            entry.read_bytes()
+        ).hexdigest()
+        receipt.write_text(json.dumps(files))
+    for loaded in ("0.29.0", "0.28.0"):
+        assert suite_status(destination, loaded) == "SUITE_NOT_VERIFIED"
+        assert (
+            inspect_package(main, loaded, None)["main"]["state"]
+            == "outdated_installation"
+        )
+
+
+def test_each_entry_explains_current_chat_reload_before_sibling_access():
+    root = Path(__file__).resolve().parents[2]
+    for name in bundle.SKILLS:
+        entry = (root / name / "SKILL.md").read_text()
+        version = re.search(r'^  version: "(.+)"$', entry, re.MULTILINE).group(1)
+        before_read, after_read = entry.split("SUITE_READY", 1)
+        assert f"--loaded-version {version}`" in before_read
+        assert "SUITE_RELOAD_REQUIRED" in before_read
+        assert "в текущем чате" in before_read
+        assert "перечитай" in before_read
+        assert "shared-workflow.md" in after_read

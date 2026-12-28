@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Inspect the loaded research package or install a verified local pair, offline."""
 
 import argparse
@@ -72,15 +71,14 @@ def main_state(root, loaded_version):
         and (root / "references" / f"{route}.md").is_file()
         for route in ROUTES
     }
+    state = "outdated_installation"
+    if version and all(routes.values()):
+        state = "ready" if version == loaded_version else "reload_instructions_required"
     return {
         "disk_version": version,
         "loaded_version": loaded_version,
         "routes": routes,
-        "state": "ready"
-        if version and version == loaded_version and all(routes.values())
-        else "new_chat_required"
-        if version != loaded_version
-        else "outdated_installation",
+        "state": state,
     }
 
 
@@ -89,11 +87,16 @@ def check(root, loaded_version, supplement):
     if (root / "scripts/check_suite.py").is_file():
         from check_suite import check as check_suite
 
-        if (
-            not check_suite(root.parent, loaded_version)
-            and state["state"] != "new_chat_required"
-        ):
+        # Validate the entire release against the version just inspected.
+        # main_state still requires an independent match with the loaded entry.
+        if not check_suite(root.parent, state["disk_version"]):
             state["state"] = "outdated_installation"
+    elif (
+        os.path.lexists(root.parent / ".geneology-install-pending.json")
+        or (root.parent / "geneology").exists()
+        or "scripts/check_suite.py" in (root / "SKILL.md").read_text(encoding="utf-8")
+    ):
+        state["state"] = "outdated_installation"
     # This is the single compatibility check. No supplement instructions are loaded.
     try:
         manifest = json.loads(
@@ -240,7 +243,12 @@ def install_locked(source, supplement, destination, backups, replace_with_backup
             elif receipt_path.exists() and not previous:
                 receipt_path.unlink()
             raise
-    return {"installed": list(NAMES), "backup": str(backup), "new_chat_required": True}
+    return {
+        "installed": list(NAMES),
+        "backup": str(backup),
+        "new_chat_required": False,
+        "reload_instructions_required": True,
+    }
 
 
 def main():

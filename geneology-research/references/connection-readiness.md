@@ -146,7 +146,7 @@
 фото, аудио, видео или подборки, и `visible` для доступного среза. Профиль
 подтверждает класс доступа, а конкретный объект проверяет сам инструмент.
 Для `audio_transcript_record` сопоставь запрошенный шаг с `segment_edit`,
-`speaker_bind`, `import_candidate_file` или `import_candidate_revision`.
+`speaker_bind`, `import_candidate_file`, `import_candidate_revision` или `undo_import`.
 Назначение говорящего требует `person_context` и доступа к конкретной персоне.
 Импорт расшифровки из отдельного файла требует `file_registry_download`.
 Для заметки с выдержкой из сохранённого `document_text_fragment` проверь также
