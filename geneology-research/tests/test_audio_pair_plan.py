@@ -123,6 +123,33 @@ class AudioPairPlanTests(unittest.TestCase):
             result = plan.build_plan(data([a], [[a, t, other]]))
             self.assertEqual(result["skipped"][0]["reason"], reason)
 
+    def test_first_import_requires_explicit_no_active_guards(self):
+        audio = source("a", "A", "Talk.wav")
+        document = source("t", "A", "Talk.txt", "text/plain")
+        for field, value in [
+            ("transcript_state", "unverified"),
+            ("transcript_state", "conflict"),
+            ("transcript_state", "unavailable"),
+            ("expected_revision_id", "active"),
+            ("expected_revision_id", None),
+            ("expected_revision", None),
+            ("expected_revision", -1),
+            ("expected_revision", False),
+        ]:
+            with self.subTest(field=field, value=value):
+                request = data([audio], [[audio, document]])
+                row = request["audio_pages"][0]["response"]["items"][0]
+                if value is None:
+                    del row[field]
+                else:
+                    row[field] = value
+                result = plan.build_plan(request)
+                self.assertFalse(result["pairs"])
+                self.assertEqual(result["skipped"][0]["reason"], "active_or_unknown_transcript")
+        request = data([audio], [[audio, document]])
+        request["audio_pages"][0]["response"]["items"][0]["expected_revision"] = 4
+        self.assertEqual(plan.build_plan(request)["pairs"][0]["expected_revision"], 4)
+
     def test_more_than_fifty_physical_sources_are_consumed(self):
         a, t = source("a", "A", "Talk.wav"), source("t", "A", "Talk.txt", "text/plain")
         rows = (
