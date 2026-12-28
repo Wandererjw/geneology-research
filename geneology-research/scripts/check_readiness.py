@@ -110,6 +110,10 @@ ACTION_OPERATIONS = {
         "import_candidate_file": ("file_registry_download",),
         "import_candidate_revision": (),
         "undo_import": (),
+        **dict.fromkeys(
+            ("verify_files", "choose_history", "clear_history_choice", "link_review", "undo_link_review"),
+            ("audio_transcript_context", "file_registry_download"),
+        ),
     },
 }
 STDIO_LOCAL_TOOLS = {"document_original", "begin_document_intake", "upload_verified_document"}

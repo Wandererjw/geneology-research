@@ -123,6 +123,22 @@ class AudioPairPlanTests(unittest.TestCase):
             result = plan.build_plan(data([a], [[a, t, other]]))
             self.assertEqual(result["skipped"][0]["reason"], reason)
 
+    def test_content_view_is_not_a_physical_folder_or_plan_version(self):
+        audio = source("a", "A", "Talk.wav")
+        document = source("t", "A", "Talk.txt", "text/plain")
+        request = data([audio], [[audio, document]])
+        context = {
+            "audio_id": "a", "transcript_id": "history", "transcript_state": "no_active",
+            "expected_revision": 3, "expected_revision_id": None,
+            "resolved_inputs": [], "import_origin": [],
+        }
+        request["audio_pages"][0]["response"]["items"][0].update(context)
+        self.assertEqual(plan.build_plan(request)["pairs"][0]["expected_revision"], 3)
+        with self.assertRaises(plan.PlanError):
+            plan.build_plan({**request, "schema_version": 2})
+        request["folder_reads"][0]["pages"][0]["response"] = context
+        self.assertFalse(plan.build_plan(request)["pairs"])
+
     def test_first_import_requires_explicit_no_active_guards(self):
         audio = source("a", "A", "Talk.wav")
         document = source("t", "A", "Talk.txt", "text/plain")

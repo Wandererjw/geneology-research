@@ -1704,6 +1704,52 @@ class LocalResearchTests(unittest.TestCase):
             self.prepare_action(self.save(state)), "verify_remaining_components"
         )
 
+    def test_import_receipt_binds_canonical_payload_and_explicit_verification(self):
+        state, row = self.pending_original_write()
+        scope = state["recovery"]["scope"]
+        audio, revision = scope["workspace_id"], scope["connection_id"]
+        key = row["idempotency_key"]
+        payload = {
+            "reason": "Синтетическая пара", "audio_id": audio, "action": "import_candidate",
+            "source_file_id": revision, "expected_revision": 0, "expected_revision_id": None,
+            "expected_source": "a" * 64, "expected_candidate_source": "b" * 64,
+            "allow_source_read": True,
+        }
+        request = {"payload": payload, "idempotency_key": key}
+        row.update(operation="audio_transcript_record", result_reference=f"audio:{audio}",
+                   payload=self.stored_json("request.json", request))
+        digest = hashlib.sha256(
+            json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
+        ).hexdigest()
+        selector = {"action": "receipt", "idempotency_key": key, "expected_import_sha256": digest}
+        outcome = {
+            "operation": row["operation"], "status": "confirmed", "action": "import_candidate",
+            "command_id": revision, "audio_id": audio, "revision_id": revision,
+            "import_verified": True,
+        }
+
+        def resolve(selected, observed):
+            receipt = self.resolution(state, row, tool="audio_transcript_context",
+                                      selector=selected, outcome=observed)
+            row["resolution"] = self.stored_json("import.json", receipt)
+            return recovery_plan.resolution_outcome(self.case, row, scope)
+
+        self.assertEqual(resolve(selector, outcome), "completed")
+        for change in ({"import_verified": False}, {"import_verified": 1},
+                       {"action": "segment_edit"}, {"audio_id": revision}):
+            self.assertIsNone(resolve(selector, {**outcome, **change}))
+        legacy = dict(outcome)
+        legacy.pop("import_verified")
+        self.assertIsNone(resolve(selector, legacy))
+        self.assertIsNone(resolve({**selector, "expected_import_sha256": "0" * 64}, outcome))
+        plain = {"action": "receipt", "idempotency_key": key}
+        self.assertIsNone(resolve(plain, outcome))
+        self.assertEqual(resolve(plain, legacy), "completed")
+        row["payload"] = self.stored_json("changed.json", {**payload, "reason": "Другой текст"})
+        self.assertIsNone(resolve(selector, outcome))
+        row["payload"] = None
+        self.assertIsNone(resolve(selector, outcome))
+
     def test_native_note_and_recording_receipts_use_the_actual_result_fields(self):
         state, original = self.pending_original_write()
         scope = state["recovery"]["scope"]

@@ -147,6 +147,11 @@
 подтверждает класс доступа, а конкретный объект проверяет сам инструмент.
 Для `audio_transcript_record` сопоставь запрошенный шаг с `segment_edit`,
 `speaker_bind`, `import_candidate_file`, `import_candidate_revision` или `undo_import`.
+Для `verify_files`, `choose_history`, `clear_history_choice`, `link_review` и
+`undo_link_review` указывай само действие только при его наличии в схеме.
+Нужны также `audio_transcript_context` и `file_registry_download`. Для чтения
+`format_status`, `histories` и сверки пары проверь эти права отдельно.
+Локальная проверка прав не доказывает публикацию действия или согласие владельца.
 Назначение говорящего требует `person_context` и доступа к конкретной персоне.
 Импорт расшифровки из отдельного файла требует `file_registry_download`.
 Для заметки с выдержкой из сохранённого `document_text_fragment` проверь также

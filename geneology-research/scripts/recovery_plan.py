@@ -795,6 +795,31 @@ def resolution_outcome_at(root, row, scope, *, interrupted_references=()):
             }
             else original_key
         )
+        if tool == "audio_transcript_context" and (
+            isinstance(selector, dict) and "expected_import_sha256" in selector
+            or "import_verified" in outcome
+        ):
+            request = read_resolution_reference(root, row["payload"], interrupted_references)
+            if not isinstance(request, dict) or (
+                request.get("idempotency_key", row["idempotency_key"]) != row["idempotency_key"]
+            ):
+                return None
+            payload = request.get("payload", request)
+            if (
+                not isinstance(payload, dict)
+                or payload.get("action") != "import_candidate"
+                or outcome.get("action") != "import_candidate"
+                or outcome.get("import_verified") is not True
+                or payload.get("audio_id") != outcome.get("audio_id")
+            ):
+                return None
+            try:
+                raw = json.dumps(
+                    payload, sort_keys=True, ensure_ascii=False, allow_nan=False, separators=(",", ":")
+                ).encode("utf-8")
+            except (ValueError, UnicodeError):
+                return None
+            expected["expected_import_sha256"] = hashlib.sha256(raw).hexdigest()
         if selector != expected:
             return None
     else:
