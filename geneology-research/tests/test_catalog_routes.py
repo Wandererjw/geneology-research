@@ -10,6 +10,32 @@ check = runpy.run_path(
 
 
 class CatalogReadinessTests(unittest.TestCase):
+    def test_audio_decisions_require_reader_and_file_access(self):
+        writer = "audio_transcript_record"
+        case = {
+            "schema_version": 2,
+            "client_tools": [writer],
+            "client_inventory_complete": True,
+            "server_catalog": {
+                "transport": "stdio", "sha256": "a" * 64, "tool_scopes": {writer: [writer]},
+            },
+            "required_tools": [writer],
+            "effective_operations": [writer],
+            "connection_profile": {
+                "workspace_documents": True,
+                "workspace_research": False,
+                "allow_created_objects": False,
+            },
+        }
+        extra = ["audio_transcript_context", "file_registry_download"]
+        for action in (
+            "verify_files", "choose_history", "clear_history_choice", "link_review", "undo_link_review"
+        ):
+            with self.subTest(action=action):
+                case["required_actions"] = {writer: action}
+                self.assertEqual(check(case)["missing_operations"], extra)
+                self.assertEqual(check({**case, "effective_operations": [writer, *extra]})["state"], "ready")
+
     def test_cached_write_keeps_current_consent_and_creation_guards(self):
         routes = ["operation_catalog", "write_operation"]
         case = {

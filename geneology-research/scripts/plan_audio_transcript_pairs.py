@@ -142,7 +142,14 @@ def build_plan(data):
         def skip(reason, audio_id=aid, audio_name=name):
             skipped.append({"audio_id": audio_id, "name": audio_name, "reason": reason})
 
-        if target.get("transcript_state") != "no_active":
+        revision = target.get("expected_revision")
+        if (
+            target.get("transcript_state") != "no_active"
+            or "expected_revision_id" not in target
+            or target["expected_revision_id"] is not None
+            or type(revision) is not int
+            or revision < 0
+        ):
             skip("active_or_unknown_transcript")
             continue
         folder = folders.get(target.get("folder_ref"))

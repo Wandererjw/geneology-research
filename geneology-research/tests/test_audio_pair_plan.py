@@ -123,6 +123,49 @@ class AudioPairPlanTests(unittest.TestCase):
             result = plan.build_plan(data([a], [[a, t, other]]))
             self.assertEqual(result["skipped"][0]["reason"], reason)
 
+    def test_content_view_is_not_a_physical_folder_or_plan_version(self):
+        audio = source("a", "A", "Talk.wav")
+        document = source("t", "A", "Talk.txt", "text/plain")
+        request = data([audio], [[audio, document]])
+        context = {
+            "audio_id": "a", "transcript_id": "history", "transcript_state": "no_active",
+            "expected_revision": 3, "expected_revision_id": None,
+            "resolved_inputs": [], "import_origin": [],
+        }
+        request["audio_pages"][0]["response"]["items"][0].update(context)
+        self.assertEqual(plan.build_plan(request)["pairs"][0]["expected_revision"], 3)
+        with self.assertRaises(plan.PlanError):
+            plan.build_plan({**request, "schema_version": 2})
+        request["folder_reads"][0]["pages"][0]["response"] = context
+        self.assertFalse(plan.build_plan(request)["pairs"])
+
+    def test_first_import_requires_explicit_no_active_guards(self):
+        audio = source("a", "A", "Talk.wav")
+        document = source("t", "A", "Talk.txt", "text/plain")
+        for field, value in [
+            ("transcript_state", "unverified"),
+            ("transcript_state", "conflict"),
+            ("transcript_state", "unavailable"),
+            ("expected_revision_id", "active"),
+            ("expected_revision_id", None),
+            ("expected_revision", None),
+            ("expected_revision", -1),
+            ("expected_revision", False),
+        ]:
+            with self.subTest(field=field, value=value):
+                request = data([audio], [[audio, document]])
+                row = request["audio_pages"][0]["response"]["items"][0]
+                if value is None:
+                    del row[field]
+                else:
+                    row[field] = value
+                result = plan.build_plan(request)
+                self.assertFalse(result["pairs"])
+                self.assertEqual(result["skipped"][0]["reason"], "active_or_unknown_transcript")
+        request = data([audio], [[audio, document]])
+        request["audio_pages"][0]["response"]["items"][0]["expected_revision"] = 4
+        self.assertEqual(plan.build_plan(request)["pairs"][0]["expected_revision"], 4)
+
     def test_more_than_fifty_physical_sources_are_consumed(self):
         a, t = source("a", "A", "Talk.wav"), source("t", "A", "Talk.txt", "text/plain")
         rows = (
