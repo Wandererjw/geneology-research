@@ -252,6 +252,7 @@ next_action. Не перебирай придуманные поля/enum в wri
 | Тематические связи источника | `source_context_links`, `source_context_candidates`, `source_context_link_record`; перечитать выбранную группу после изменения |
 | Путь родства между персонами | `person_relationship_context`; типы и основания каждого звена проверяй по [правилам цепочки родства](kinship-evidence.md), общая метка не доказывает кровную связь |
 | Проверить запись/восстановиться | `research_receipt`, history/context и lookup по ключу, если опубликован |
+| Сохранить смысловой сюжет интервью | `interview_story_context`, `interview_story_analyze` с поддержанным `semantic_result`, `interview_story_decide`, `interview_story_receipt`; [воспоминание и спор дня](../../geneology-interview/references/semantic-analysis.md#сохранить-готовый-сюжет) |
 
 После `save_research_document_file` или `finalize_research_document` перечитай
 `document_intake_status` по исходному `intake_id`. Если квитанция потеряна,
