@@ -404,6 +404,37 @@ class LocalResearchTests(unittest.TestCase):
             hashlib.sha256(journal.read_bytes()).hexdigest(),
         )
 
+    def test_resume_rejects_directory_metadata_changes_and_retains_journal(self):
+        self.choose()
+        saved = self.save(research_state())
+        journal = self.case / "research.json"
+        original = journal.read_bytes()
+        plan = local_research.result
+
+        def change_directory_metadata(*args, **kwargs):
+            report = plan(*args, **kwargs)
+            before = self.case.stat()
+            os.utime(
+                self.case,
+                ns=(before.st_atime_ns, before.st_mtime_ns + 1_000_000),
+            )
+            return report
+
+        with (
+            self.subTest(stage="directory metadata changes during resume"),
+            patch.object(
+                local_research, "result", side_effect=change_directory_metadata
+            ),
+            self.assertRaisesRegex(ValueError, "^journal_revision_changed$"),
+        ):
+            local_research.resume(self.case, now=None, signals=[])
+        self.assertTrue(journal.read_bytes() == original, "journal_changed_on_refusal")
+        with self.subTest(stage="directory metadata has stabilized"):
+            resumed = local_research.resume(self.case, now=None, signals=[])
+            self.assertTrue(
+                resumed["revision"] == saved["revision"], "journal_revision_lost"
+            )
+
     def test_read_only_journal_and_case_symlinks_are_not_followed(self):
         self.choose()
         self.save(research_state())
@@ -666,6 +697,31 @@ class LocalResearchTests(unittest.TestCase):
             self.assertEqual(
                 (self.case / refs[identifier]["path"]).read_bytes(), SYNTHETIC_BYTES
             )
+
+    def test_immediate_resume_after_atomic_save_matches_revision_and_recovery_plan(
+        self,
+    ):
+        state, _ = self.prepare_mixed()
+        previous_revision = None
+        for cycle in range(10):
+            state["objective"] = f"Synthetic immediate recovery cycle {cycle}"
+            with self.subTest(cycle=cycle, stage="atomic save"):
+                saved = self.save(state)
+                self.assertTrue(saved["journal_saved"], "journal_not_saved")
+                self.assertTrue(
+                    saved["revision"] != previous_revision, "revision_did_not_change"
+                )
+            with self.subTest(cycle=cycle, stage="immediate resume"):
+                resumed = local_research.resume(self.case, now=None, signals=[])
+                self.assertTrue(
+                    resumed["revision"] == saved["revision"],
+                    "resume_revision_changed_after_save",
+                )
+                self.assertTrue(
+                    resumed["recovery_plan"] == saved["recovery_plan"],
+                    "resume_plan_changed_after_save",
+                )
+            previous_revision = saved["revision"]
 
     def test_video_recovery_keeps_the_full_native_idempotency_key(self):
         state, _ = self.prepare_mixed()
