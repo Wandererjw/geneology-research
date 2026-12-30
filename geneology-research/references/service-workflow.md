@@ -247,6 +247,7 @@ next_action. Не перебирай придуманные поля/enum в wri
 | Атрибутированное воспоминание | `memory_record` с разрешёнными носителем, рассказчиком, источником и локатором по текущей схеме |
 | Заметка с заданным типом | `note_context`, `note_record`, `note_receipt`, `note_undo`; точные kind/status из схемы, вопрос и отдельное воспоминание не заменяют заметку |
 | Каталог материалов | `material_catalog`: пустой query, те же metadata-фильтры и все страницы по `next_cursor`. Аудио и видео доступны, если схема публикует соответствующие `kind` |
+| Заполнить фото или аудио, отложить или вернуть материал | `material_details_context` → `material_details_record` → повторный context по источнику. [Поля и очередь](family-material-intake.md#поля-фото-и-аудио-отсрочка-и-возврат) |
 | Разобрать «Входящие» и выбрать раздел | `material_classification_context(inbox=true)` → точный `source_id` → `material_classification_context` → `material_classification_record` → повторный context; [порядок разбора](family-material-intake.md#разобрать-входящие-в-сервисе) |
 | Атрибуты существующего документа | `document_card_context`, `document_card_record`: изменить исходный document_id; context по command_id восстанавливает квитанцию, guarded undo использует тот же writer |
 | Метаданные видео и фрагменты | Если текущая схема публикует нужные операции, `video_context` → `video_record`; отдельные согласия и точная версия источника |

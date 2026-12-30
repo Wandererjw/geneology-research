@@ -69,6 +69,43 @@ class CatalogReadinessTests(unittest.TestCase):
             check(case)["missing_profile_requirements"], ["workspace_documents"]
         )
 
+    def test_details_requires_reader_and_current_write_consent(self):
+        reader = "material_details_context"
+        writer = "material_details_record"
+        registry = "file_registry_search"
+        case = {
+            "schema_version": 2,
+            "client_tools": [reader, writer],
+            "client_inventory_complete": True,
+            "server_catalog": {
+                "transport": "stdio", "sha256": "c" * 64,
+                "tool_scopes": {reader: [reader], writer: [writer]},
+            },
+            "required_tools": [reader],
+            "required_actions": {reader: "source"},
+            "effective_operations": [reader],
+            "connection_profile": {
+                "workspace_documents": True,
+                "workspace_research": False,
+                "allow_created_objects": False,
+            },
+        }
+        self.assertEqual(check(case)["missing_operations"], [registry])
+        case["effective_operations"].append(registry)
+        self.assertEqual(check(case)["state"], "ready")
+        case.update(required_tools=[writer], required_actions={writer: "existing"})
+        self.assertEqual(check(case)["missing_operations"], [writer])
+        case["effective_operations"].append(writer)
+        self.assertEqual(check(case)["state"], "ready")
+        case["required_actions"] = {writer: "semantic"}
+        self.assertEqual(check(case)["missing_operations"], ["material_classification_record"])
+        case["effective_operations"].append("material_classification_record")
+        self.assertEqual(check(case)["state"], "ready")
+        case["connection_profile"]["workspace_documents"] = False
+        self.assertEqual(
+            check(case)["missing_profile_requirements"], ["workspace_documents"]
+        )
+
     def test_cached_write_keeps_current_consent_and_creation_guards(self):
         routes = ["operation_catalog", "write_operation"]
         case = {
