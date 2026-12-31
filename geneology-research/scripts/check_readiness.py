@@ -30,6 +30,10 @@ PROFILE_REQUIREMENTS = {
             "audio_input_pin_context",
             "audio_input_pin_record",
             "material_catalog",
+            "material_classification_context",
+            "material_classification_record",
+            "material_details_context",
+            "material_details_record",
             "research_archive_inventory",
             "research_archive_member_context",
             "research_archive_member_image",
@@ -81,6 +85,22 @@ ACTION_OPERATIONS = {
         for name in CREATION_ACTION_TOOLS
     },
     **{name: {"visible": (), "workspace_targets": ()} for name in SOURCE_CONTEXT_TOOLS},
+    "material_details_context": {
+        "source": ("file_registry_search",),
+        "receipt": ("file_registry_search",),
+    },
+    "material_details_record": {
+        "existing": ("material_details_context", "file_registry_search"),
+        "semantic": ("material_details_context", "file_registry_search", "material_classification_record"),
+    },
+    "material_classification_context": {
+        "inbox": ("file_registry_search",),
+        "source": ("file_registry_search",),
+        "receipt": ("file_registry_search",),
+    },
+    "material_classification_record": {
+        "existing": ("material_classification_context", "file_registry_search"),
+    },
     "list_documents": {
         "title": (),
         "current_text": (),

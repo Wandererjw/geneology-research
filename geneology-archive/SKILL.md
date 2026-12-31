@@ -48,6 +48,9 @@ description: "Поиск по известным данным «Так помн�
   Для большого корпуса закрепи [выборку](../geneology-research/references/research-checkpoints.md).
   Для GEDCOM используй только [предпросмотр и отдельное подтверждение](../geneology-research/references/gedcom-chat-import.md).
 
+Для «Материалы → Входящие» используй [разбор очереди](../geneology-research/references/family-material-intake.md#разобрать-входящие-в-сервисе).
+Выбор раздела и полноту описания проверяй отдельно.
+
 Для связывания аудио с уже готовыми текстами используй
 [маршрут метаданных, плана и readback](../geneology-research/references/audio-transcript-files.md).
 Способ выбора текста определяется поручением владельца.
