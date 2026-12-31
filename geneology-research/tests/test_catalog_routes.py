@@ -27,6 +27,10 @@ class CatalogReadinessTests(unittest.TestCase):
                 "allow_created_objects": False,
             },
         }
+        case["required_actions"] = {writer: "timings_apply"}
+        reader = "audio_transcript_context"
+        self.assertEqual(check(case)["missing_operations"], [reader])
+        self.assertEqual(check({**case, "effective_operations": [writer, reader]})["state"], "ready")
         extra = ["audio_transcript_context", "file_registry_download"]
         for action in (
             "verify_files", "link_review", "undo_link_review"
