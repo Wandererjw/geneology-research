@@ -111,7 +111,7 @@ ACTION_OPERATIONS = {
         "import_candidate_revision": (),
         "undo_import": (),
         **dict.fromkeys(
-            ("verify_files", "choose_history", "clear_history_choice", "link_review", "undo_link_review"),
+            ("verify_files", "link_review", "undo_link_review"),
             ("audio_transcript_context", "file_registry_download"),
         ),
     },

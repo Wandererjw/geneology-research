@@ -128,7 +128,7 @@ class AudioPairPlanTests(unittest.TestCase):
         document = source("t", "A", "Talk.txt", "text/plain")
         request = data([audio], [[audio, document]])
         context = {
-            "audio_id": "a", "transcript_id": "history", "transcript_state": "no_active",
+            "audio_id": "a", "transcript_id": "transcript", "transcript_state": "no_active",
             "expected_revision": 3, "expected_revision_id": None,
             "resolved_inputs": [], "import_origin": [],
         }
