@@ -125,6 +125,7 @@ ACTION_OPERATIONS = {
     "place_material_link_record": {"existing": (), "memory": ("memory_record",)},
     "research_report_record": {"standalone": (), "composition": ("research_report_context",)},
     "audio_transcript_record": {
+        "timings_apply": ("audio_transcript_context",),
         "segment_edit": (),
         "speaker_bind": ("person_context",),
         "import_candidate_file": ("file_registry_download",),

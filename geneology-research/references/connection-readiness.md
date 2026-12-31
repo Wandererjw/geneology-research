@@ -147,6 +147,8 @@
 подтверждает класс доступа, а конкретный объект проверяет сам инструмент.
 Для `audio_transcript_record` сопоставь запрошенный шаг с `segment_edit`,
 `speaker_bind`, `import_candidate_file`, `import_candidate_revision` или `undo_import`.
+Для `timings_apply` нужен также `audio_transcript_context`. Проверь в схеме
+наличие `timings_preview` и `include_timeline` до работы с разметкой.
 Для `verify_files`, `link_review` и
 `undo_link_review` указывай само действие только при его наличии в схеме.
 Нужны также `audio_transcript_context` и `file_registry_download`. Для чтения
